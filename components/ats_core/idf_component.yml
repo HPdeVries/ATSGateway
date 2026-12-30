@@ -1,0 +1,5 @@
+dependencies:
+  espressif/mqtt:
+    version: "^1.0.0"
+  espressif/mdns:
+    version: "^1.12.0"

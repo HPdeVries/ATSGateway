@@ -1,0 +1,128 @@
+menu "ATS Core"
+
+    config ATS_BUS_CAPTURE_KB
+        int "Bus capture buffer in PSRAM (KB, 0 = no capture)"
+        range 0 6144
+        default 0
+        help
+            Size of the ring that records all RS485 traffic for analysis.
+            Allocated only when a capture is started.
+
+    config ATS_WIFI_POWER_SAVE_OFF
+        bool "Keep the Wi-Fi radio awake (no modem power save)"
+        default n
+        help
+            The station otherwise sleeps between DTIM beacons, which makes
+            the device answer in hundreds of milliseconds up to seconds.
+            For mains-powered devices such as the gateway.
+
+    config ATS_BUS_BAUD_RATE
+        int "Bus baud rate"
+        range 300 1000000
+        default 4800
+        help
+            ATS Classic uses 4800 baud on the RS485 system/keypad bus.
+
+    choice ATS_BUS_PARITY
+        prompt "UART parity (initial capture setting)"
+        default ATS_BUS_PARITY_NONE
+        help
+            The ATS system-bus documentation confirms 4800 baud but does not
+            state the character format. Start with 8N1 and use framing/error
+            behavior from a real capture to decide whether parity is present.
+
+        config ATS_BUS_PARITY_NONE
+            bool "None (8N1)"
+
+        config ATS_BUS_PARITY_EVEN
+            bool "Even (8E1)"
+
+        config ATS_BUS_PARITY_ODD
+            bool "Odd (8O1)"
+    endchoice
+
+    config ATS_BUS_RX_GPIO
+        int "RS485 receive GPIO"
+        range 0 48
+        default 43
+        help
+            GPIO43 is connected to RS485_RX on the Waveshare
+            ESP32-S3-Touch-LCD-4.
+
+    config ATS_BUS_DIRECTION_GPIO
+        int "RS485 transmit/direction GPIO"
+        range 0 48
+        default 44
+        help
+            GPIO44 is connected to RS485_TX on the Waveshare board. The
+            Waveshare automatic-direction circuit returns to receive while TX
+            is idle. The panel role will be the only runtime gate for this TX
+            path.
+
+    config ATS_BUS_DE_GPIO
+        int "RS485 driver-enable (DE) GPIO, -1 for automatic direction"
+        range -1 48
+        default -1
+        help
+            -1 (default) is for the Waveshare ESP32-S3-Touch-LCD-4: its
+            automatic-direction circuit switches the transceiver from the TX
+            line, so ATS_BUS_DIRECTION_GPIO is the only RS485 output.
+
+            Set a GPIO for boards whose transceiver has a separate enable,
+            such as the Waveshare ESP32-S3-RS485-CAN (GPIO21 drives DE and /RE
+            together; high = transmit, low = receive). The pin is driven low
+            first at boot, ATS_BUS_DIRECTION_GPIO becomes a plain UART TX and
+            the UART runs in RS485 half-duplex mode with this pin as RTS, so
+            it is high only while a frame is sent. In monitoring mode the pin
+            stays a GPIO held low and TX is not connected.
+
+    config ATS_BUS_MONITOR_DEFAULT
+        bool "Start in RS485 monitoring mode until settings say otherwise"
+        default n
+        help
+            Value of the bus monitoring setting while it has never been saved
+            (no settings in NVS, or settings older than the switch). With y
+            a new device only listens on RS485 until monitoring is switched
+            off, so it cannot answer as a second responder on an address
+            that an existing keypad already uses. The touch panel keeps n;
+            the headless gateway sets y.
+
+    config ATS_RAS_ADDRESS
+        int "RAS address"
+        range 1 16
+        default 1
+        help
+            Logical ATS RAS address, matching the original keypad's DIP-switch
+            address. Panel request groups encode this as a zero-based low
+            nibble: address 1 uses 0x10/0x50/0x90/0xD0, address 2 uses
+            0x11/0x51/0x91/0xD1, through address 16 at the 0x?F groups.
+            Display, buzzer and poll filtering also use this address.
+
+    config ATS_BUS_RX_TIMEOUT_SYMBOLS
+        int "Idle symbols before a receive block is printed"
+        range 1 126
+        default 1
+        help
+            One UART symbol keeps the observed RAS request and response in
+            separate diagnostic blocks. This is only a grouping boundary; it
+            is not assumed to be an ATS protocol frame boundary.
+
+    config ATS_BUS_HIDE_EMPTY_RAS_POLLS
+        bool "Hide routine RAS polling from serial diagnostics"
+        default y
+        help
+            Suppress valid 0x90..0x9F RAS polls only when followed by the
+            normal one-byte keypad response "00". If another RAS returns a
+            key or an unexpected response, both its buffered poll and response
+            are printed. Polls for ATS_RAS_ADDRESS are hidden immediately
+            because automatic-direction hardware normally does not receive its
+            own response; emulator TX, key and error logging remains visible.
+            Combined five-byte idle exchanges are recognized as well. Capture
+            statistics continue to count all bytes and blocks.
+
+    config ATS_BUS_STATS_INTERVAL_SECONDS
+        int "Statistics interval in seconds"
+        range 1 3600
+        default 10
+
+endmenu

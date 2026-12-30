@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATS Gateway instellen</title>
+<style>
+:root{--bg:#0B0E13;--s1:#1E252F;--s2:#252D39;--track:#2C3440;--t1:#F2F4F7;--t2:#AEB8C6;--ok:#4ADE80;--okt:#14261C;--alm:#FF5757;--almt:#3A1618;--warn:#F5B941;--armt:#3A2514;--acc:#5AB0FF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px 12px}
+h1{font-size:19px;margin:0 0 4px}
+h2{font-size:15px;margin:0 0 10px;color:var(--t2)}
+p.sub{margin:0 0 14px;color:var(--t2)}
+section{background:var(--s1);border:1px solid var(--s2);border-radius:10px;padding:12px;margin-bottom:12px}
+label{display:block;margin-bottom:10px;color:var(--t2);font-size:13px}
+input{display:block;width:100%;margin-top:3px;font:inherit;color:var(--t1);background:var(--bg);border:1px solid var(--track);border-radius:8px;padding:10px;min-height:42px}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button{width:100%;font:inherit;font-weight:600;color:#04121f;background:var(--acc);border:0;border-radius:8px;padding:11px;min-height:44px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.msg{padding:9px 11px;border-radius:8px;margin:10px 0;background:var(--s2)}
+.msg.err{background:var(--almt);color:var(--alm);border:1px solid var(--alm)}
+.msg.ok{background:var(--okt);color:var(--ok);border:1px solid var(--ok)}
+.msg.warn{background:var(--armt);color:var(--warn);border:1px solid var(--warn)}
+.hint{color:var(--t2);font-size:13px;margin:-4px 0 10px}
+a{color:var(--acc)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>ATS Gateway instellen</h1>
+<p class="sub" id="intro">Laden&hellip;</p>
+<form id="form" class="hidden" autocomplete="off">
+<section id="newpw">
+<h2>Admin-wachtwoord</h2>
+<input type="text" name="username" autocomplete="username" value="admin" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+<label>Nieuw wachtwoord (10 tot 64 tekens)<input type="password" id="pw1" maxlength="64" autocomplete="new-password"></label>
+<label>Herhaal wachtwoord<input type="password" id="pw2" maxlength="64" autocomplete="new-password"></label>
+</section>
+<section id="curpw">
+<h2>Admin-wachtwoord</h2>
+<input type="text" name="username" autocomplete="username" value="admin" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px">
+<label>Huidig wachtwoord<input type="password" id="pw0" maxlength="64" autocomplete="current-password"></label>
+</section>
+<section>
+<h2>Wifi</h2>
+<label>Netwerknaam (SSID)<input type="text" id="ssid" name="network-name" autocomplete="off" maxlength="32" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+<label>Wifi-wachtwoord<input type="text" id="wpw" name="network-key" maxlength="64" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="-webkit-text-security:disc"></label>
+<p class="hint" id="wpwhint"></p>
+</section>
+<div id="msg"></div>
+<button type="submit" id="save">Opslaan</button>
+</form>
+<section id="after" class="hidden">
+<h2>Verbinding</h2>
+<div id="status" class="msg">Bezig&hellip;</div>
+<p class="hint">Verbind daarna je telefoon of computer weer met je eigen wifi. Het setup-netwerk gaat vanzelf uit zodra de gateway een minuut met je wifi verbonden is. Verdere instellingen (alarmpaneel, MQTT, panelen koppelen) doe je in de web-interface: inloggen met gebruiker <b>admin</b> en je wachtwoord.</p>
+</section>
+</main>
+<script>
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var state=null,saved=false,timer=0;
+
+function msg(kind,text){
+  var box=$("msg");
+  while(box.firstChild)box.removeChild(box.firstChild);
+  if(!text)return;
+  var d=document.createElement("div");
+  d.className="msg "+kind;
+  d.textContent=text;
+  box.appendChild(d);
+}
+
+function req(method,url,body){
+  var o={method:method,cache:"no-store",headers:{}};
+  if(body!==undefined){
+    o.headers["Content-Type"]="application/json";
+    o.headers["X-ATS-Request"]="1";
+    o.body=JSON.stringify(body);
+  }
+  return fetch(url,o).then(function(r){
+    return r.text().then(function(t){
+      var j=null;try{j=t?JSON.parse(t):null}catch(e){}
+      return {status:r.status,json:j};
+    });
+  });
+}
+
+function render(s){
+  state=s;
+  var recovery=s.mode==="recovery";
+  $("intro").textContent=recovery
+    ?"Herstelmodus: stel een nieuw admin-wachtwoord in en controleer de wifi."
+    :"Eerste installatie: kies een admin-wachtwoord en verbind de gateway met je wifi.";
+  $("newpw").classList.toggle("hidden",!s.needs_new_password);
+  $("curpw").classList.toggle("hidden",s.needs_new_password);
+  if(!$("ssid").value)$("ssid").value=s.wifi_ssid||"";
+  $("wpwhint").textContent=s.wifi_ssid
+    ?"Leeg laten houdt het opgeslagen wachtwoord voor "+s.wifi_ssid+"."
+    :"Leeg laten voor een open netwerk.";
+  $("form").classList.remove("hidden");
+}
+
+function showStatus(s){
+  var box=$("status");
+  var ssid=s.wifi_ssid||"je wifi";
+  if(s.wifi_status==="connected"&&s.address){
+    box.className="msg ok";
+    box.textContent="Verbonden met "+ssid+". De gateway is in je eigen netwerk bereikbaar op https://"+s.address+"/";
+  }else if(s.wifi_status==="error"){
+    box.className="msg err";
+    box.textContent="Verbinden met "+ssid+" lukt niet. Controleer de netwerknaam en het wachtwoord en sla opnieuw op.";
+    render(s);
+  }else if(s.wifi_status==="not_configured"){
+    box.className="msg warn";
+    box.textContent="Nog geen wifi ingesteld.";
+  }else{
+    box.className="msg";
+    box.textContent="Verbinden met "+ssid+"…";
+  }
+}
+
+function poll(){
+  clearTimeout(timer);
+  req("GET","/portal/state").then(function(r){
+    if(r.status===200&&r.json){
+      if(!saved)render(r.json);else showStatus(r.json);
+    }else if(!saved){
+      $("intro").textContent=(r.json&&r.json.error)||"De gateway antwoordt niet, probeer het opnieuw.";
+    }
+  }).catch(function(){
+    if(!saved)$("intro").textContent="Geen verbinding met de gateway.";
+  }).then(function(){
+    if(saved)timer=setTimeout(poll,2000);
+  });
+}
+
+$("form").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  msg("","");
+  var body={};
+  if(state.needs_new_password){
+    var p1=$("pw1").value,p2=$("pw2").value;
+    if(p1.length<10||p1.length>64){msg("err","Het wachtwoord moet 10 tot 64 tekens lang zijn.");return}
+    if(p1!==p2){msg("err","De wachtwoorden zijn niet gelijk.");return}
+    body.admin_password=p1;
+  }else{
+    if(!$("pw0").value){msg("err","Vul het huidige admin-wachtwoord in.");return}
+    body.current_password=$("pw0").value;
+  }
+  var ssid=$("ssid").value.trim();
+  if(!ssid){msg("err","Vul de naam van het wifi-netwerk in.");return}
+  body.wifi_ssid=ssid;
+  body.wifi_password=$("wpw").value;
+  $("save").disabled=true;
+  msg("","Opslaan…");
+  req("POST","/portal/setup",body).then(function(r){
+    if(r.status===200||r.status===204){
+      saved=true;
+      $("pw0").value=$("pw1").value=$("pw2").value=$("wpw").value="";
+      $("form").classList.add("hidden");
+      $("after").classList.remove("hidden");
+      setTimeout(poll,3000);
+    }else{
+      msg("err",(r.json&&r.json.error)||("Opslaan mislukt ("+r.status+")."));
+    }
+  }).catch(function(){
+    /* Saving restarts wifi; the answer can get lost. Check the state. */
+    saved=true;
+    $("form").classList.add("hidden");
+    $("after").classList.remove("hidden");
+    setTimeout(poll,3000);
+  }).then(function(){$("save").disabled=false});
+});
+
+poll();
+</script>
+</body>
+</html>

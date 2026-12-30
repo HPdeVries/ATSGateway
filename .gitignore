@@ -1,0 +1,21 @@
+/build/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+.DS_Store
+__pycache__/
+
+# Private keys never belong in the repository.
+*.pem
+
+# NVS images contain Wi-Fi and MQTT passwords; bus captures contain alarm codes.
+/nvs.csv
+/nvs.bin
+*.bin
+
+# Host test binaries
+/test/host/test_*
+!/test/host/test_*.c
+!/test/host/test_*.h
+/test/host/fuzz_ats_wireless_protocol
+/test/host/*.dSYM/

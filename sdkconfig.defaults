@@ -1,0 +1,90 @@
+# ATS Gateway on the Waveshare ESP32-S3-RS485-CAN.
+
+# USB-C goes to the native USB pins (GPIO19/20): logs over USB Serial/JTAG.
+CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+
+# ESP32-S3R8: 16 MB flash (W25Q128) and 8 MB octal PSRAM.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_FETCH_INSTRUCTIONS=y
+CONFIG_SPIRAM_RODATA=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
+CONFIG_ESP32S3_DATA_CACHE_LINE_64B=y
+CONFIG_FREERTOS_HZ=1000
+
+# Two 6 MB app slots; see partitions.csv.
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# Update policy: one boot to prove health, signed images
+# (no Secure Boot eFuses). Firmware arrives over USB or the web upload.
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+CONFIG_SECURE_SIGNED_APPS_NO_SECURE_BOOT=y
+CONFIG_SECURE_SIGNED_APPS_RSA_SCHEME=y
+CONFIG_SECURE_SIGNED_ON_UPDATE_NO_SECURE_BOOT=y
+CONFIG_SECURE_BOOT_SIGNING_KEY="keys/signing_key.pem"
+
+# Small allocations prefer internal RAM, the rest goes to PSRAM.
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=4096
+
+# Wi-Fi and lwIP packet buffers in PSRAM.
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+
+# mbedTLS follows SPIRAM_MALLOC_ALWAYSINTERNAL: record buffers in PSRAM,
+# handshake working buffers internal. The gateway runs up to two panel links
+# plus pairing at once.
+CONFIG_MBEDTLS_DEFAULT_MEM_ALLOC=y
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+
+# Pairing identity: a local P-256 certificate, pinned peer certificates.
+CONFIG_MBEDTLS_X509_CREATE_C=y
+CONFIG_MBEDTLS_SSL_KEEP_PEER_CERTIFICATE=y
+
+# TLS session resumption on the panel-to-panel link, one-hour tickets, no
+# renegotiation.
+CONFIG_ESP_TLS_CLIENT_SESSION_TICKETS=y
+CONFIG_ESP_TLS_SERVER_SESSION_TICKETS=y
+CONFIG_ESP_TLS_SERVER_SESSION_TICKET_TIMEOUT=3600
+CONFIG_MBEDTLS_SSL_RENEGOTIATION=n
+
+# RS485 on the ESP32-S3-RS485-CAN: TX=GPIO17 -> DI, RX=GPIO18 <- RO,
+# GPIO21 -> RS485_EN (DE and /RE together, high = transmit). The bootloader
+# hook in bootloader_components/gw_boot_rs485 drives GPIO21 low first.
+CONFIG_ATS_BUS_RX_GPIO=18
+CONFIG_ATS_BUS_DIRECTION_GPIO=17
+CONFIG_ATS_BUS_DE_GPIO=21
+
+# A new gateway only listens until the RAS address is chosen and monitoring
+# is switched off: two responders on one address disturb the bus.
+CONFIG_ATS_BUS_MONITOR_DEFAULT=y
+
+# Web interface: HTTPS on port 443 with the pairing identity as certificate.
+# Its TLS record buffers follow the mbedTLS rule above (PSRAM).
+CONFIG_ESP_HTTPS_SERVER_ENABLE=y
+CONFIG_HTTPD_MAX_REQ_HDR_LEN=1024
+# The API nests three levels deep. cJSON parses recursively on the 10 KB
+# httpd stack, so a deeply nested body must be refused, not followed.
+CONFIG_CJSON_NESTING_LIMIT=8
+# httpd (listener, control socket, three clients), the wireless master
+# (listener and up to four sessions), pairing (listener and one session)
+# and MQTT together exceed lwIP's default of 10 sockets; the setup portal
+# adds an HTTP server (listener, control socket, three clients) and DNS.
+CONFIG_LWIP_MAX_SOCKETS=24
+
+# app_main runs gw_web_start(), which creates the pairing identity (P-256 key
+# and self-signed certificate) on first boot; the default 3584-byte main task
+# stack overflows there. The main task deletes itself after app_main returns,
+# so this stack is only held during startup.
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# Mains powered: keep the radio awake so the web interface answers quickly
+# (modem power save gave 0.1-2 s ping times on the bench).
+CONFIG_ATS_WIFI_POWER_SAVE_OFF=y
+
+# Bus capture for protocol analysis (web interface: Beheer -> Busopname).
+CONFIG_ATS_BUS_CAPTURE_KB=2048

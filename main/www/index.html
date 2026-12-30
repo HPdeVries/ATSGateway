@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ATS Gateway</title>
+<style>
+:root{--bg:#0B0E13;--s0:#141920;--s1:#1E252F;--s2:#252D39;--track:#2C3440;--t1:#F2F4F7;--t2:#AEB8C6;--t3:#8792A2;--ok:#4ADE80;--okt:#14261C;--arm:#FF8A3D;--armt:#3A2514;--alm:#FF5757;--almt:#3A1618;--warn:#F5B941;--acc:#5AB0FF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--t1);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--s0);border-bottom:1px solid var(--s2);padding:10px 12px;position:sticky;top:0;z-index:2}
+h1{font-size:17px;margin:0 0 8px}
+h2{font-size:15px;margin:0 0 10px;color:var(--t2)}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{flex:1;min-width:76px}
+nav button.on{background:var(--acc);color:#04121f;border-color:var(--acc)}
+main{max-width:720px;margin:0 auto;padding:12px}
+section{background:var(--s1);border:1px solid var(--s2);border-radius:10px;padding:12px;margin-bottom:12px}
+button{font:inherit;color:var(--t1);background:var(--s2);border:1px solid var(--track);border-radius:8px;padding:9px 12px;cursor:pointer;min-height:40px}
+a.btn{display:inline-flex;align-items:center;font:inherit;color:var(--t1);background:var(--s2);border:1px solid var(--track);border-radius:8px;padding:9px 12px;min-height:40px;text-decoration:none;box-sizing:border-box}
+button:disabled{opacity:.5;cursor:default}
+button.pri{background:var(--acc);color:#04121f;border-color:var(--acc);font-weight:600}
+button.dng{background:var(--alm);color:#1a0505;border-color:var(--alm);font-weight:600}
+input[type=text],input[type=password],input[type=number]{width:100%;font:inherit;color:var(--t1);background:var(--bg);border:1px solid var(--track);border-radius:8px;padding:9px;min-height:40px}
+input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+label.f{display:block;margin-bottom:10px;color:var(--t2);font-size:13px}
+label.f>input{margin-top:3px}
+label.c{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+label.c input{width:20px;height:20px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row.profs:not(:empty){margin-top:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.msg{padding:9px 11px;border-radius:8px;margin:8px 0;background:var(--s2)}
+.msg.err{background:var(--almt);color:var(--alm);border:1px solid var(--alm)}
+.msg.ok{background:var(--okt);color:var(--ok);border:1px solid var(--ok)}
+.msg.warn{background:var(--armt);color:var(--warn);border:1px solid var(--warn)}
+.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:var(--s2);color:var(--t2);font-size:13px;border:1px solid var(--track)}
+.pill.ok{color:var(--ok);border-color:var(--ok);background:var(--okt)}
+.pill.bad{color:var(--alm);border-color:var(--alm);background:var(--almt)}
+.pill.mid{color:var(--warn);border-color:var(--warn);background:var(--armt)}
+pre.lcd{margin:0 0 10px;background:var(--bg);border:1px solid var(--track);border-radius:8px;padding:10px;font:15px/1.35 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;min-height:3.4em;overflow-wrap:anywhere}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.tile{border-radius:8px;padding:6px 4px;text-align:center;background:var(--s2);color:var(--t3);border:1px solid var(--track);min-height:52px;overflow:hidden}
+.tile b{display:block;font-size:12px;font-weight:600}
+.tile span{display:block;font-size:11px;overflow-wrap:anywhere}
+.tile.disarmed{background:var(--okt);color:var(--ok);border-color:var(--ok)}
+.tile.armed{background:var(--armt);color:var(--arm);border-color:var(--arm)}
+.tile.transition{color:var(--warn);border-color:var(--warn)}
+.tile.alarm{background:var(--almt);color:var(--alm);border-color:var(--alm);font-weight:700}
+.kv{color:var(--t3);font-size:13px;margin-top:8px;overflow-wrap:anywhere}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--s2)}
+.item:first-child{border-top:0}
+.code{font:700 44px/1.1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;text-align:center;margin:12px 0;color:var(--acc)}
+.masks{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:12px;color:var(--t2);margin-bottom:8px}
+.masks label{display:flex;align-items:center;gap:3px}
+.hint{color:var(--t3);font-size:13px}
+.banner{background:var(--armt);color:var(--warn);border-bottom:1px solid var(--warn);padding:8px 12px;text-align:center}
+[hidden]{display:none!important}
+@media(max-width:400px){.tiles{grid-template-columns:repeat(4,1fr);gap:4px}.code{font-size:34px}.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>ATS Gateway</h1>
+<nav id="nav" hidden></nav>
+</header>
+<div id="reboot" class="banner" hidden>Herstart nodig om alle wijzigingen toe te passen (Beheer &rarr; Herstarten).</div>
+<main id="main"></main>
+<script>
+"use strict";
+var main = document.getElementById("main");
+var nav = document.getElementById("nav");
+var TABS = [["status", "Status"], ["settings", "Instellingen"], ["panels", "Panelen"], ["admin", "Beheer"]];
+var tab = "status";
+var gen = 0;            /* bumped on every view change; stale async work stops */
+var statusTimer = 0, pairTimer = 0;
+var statusPaused = false; /* status poll stopped on 401/429 until "Opnieuw" */
+
+function h(tag, props) {
+  var e = document.createElement(tag);
+  for (var k in (props || {})) {
+    var v = props[k];
+    if (k === "text") e.textContent = v;
+    else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v);
+    else if (k === "value" || k === "checked" || k === "disabled" || k === "hidden") e[k] = v;
+    else e.setAttribute(k, v);
+  }
+  for (var i = 2; i < arguments.length; i++) {
+    var c = arguments[i];
+    if (c == null) continue;
+    e.appendChild(typeof c === "string" ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+function clear(e) { e.replaceChildren(); return e; }
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+/* ---- API ---- */
+function api(method, path, body) {
+  /* X-ATS-Request is the server's CSRF guard: a cross-site form cannot send it. */
+  var o = { method: method, credentials: "same-origin", cache: "no-store", headers: { "X-ATS-Request": "1" } };
+  if (body !== undefined) { o.body = JSON.stringify(body); o.headers["Content-Type"] = "application/json"; }
+  /* A Wi-Fi restart can leave a request hanging without an error: give up after
+   * 12 s so the caller's error path (which re-checks) runs instead. */
+  var ctl = window.AbortController ? new AbortController() : null, tm = 0;
+  if (ctl) { o.signal = ctl.signal; tm = setTimeout(function () { ctl.abort(); }, 12000); }
+  return fetch(path, o).then(function (r) {
+    clearTimeout(tm);
+    var ra = parseInt(r.headers.get("Retry-After") || "30", 10);
+    return r.text().then(function (t) {
+      var d = null;
+      try { d = t ? JSON.parse(t) : null; } catch (e) { d = null; }
+      return { status: r.status, ok: r.ok, data: d, retry: ra };
+    });
+  });
+}
+function errText(r) {
+  if (r.status === 429) return "Te veel pogingen, probeer het over " + r.retry + " s opnieuw";
+  if (r.status === 401) return "Aanmelden vereist. Vernieuw de pagina en log in als admin.";
+  if (r.data && r.data.error) return r.data.error;
+  return "Fout " + r.status;
+}
+function netErr() { return "Geen verbinding met de gateway"; }
+function note(kind, text) { return h("div", { class: "msg " + kind, role: kind === "err" ? "alert" : "status", text: text }); }
+function setNote(box, kind, text) { clear(box); if (text) box.appendChild(note(kind, text)); }
+
+function stopTimers() { gen++; clearTimeout(statusTimer); clearTimeout(pairTimer); statusTimer = pairTimer = 0; }
+function setReboot(on) { document.getElementById("reboot").hidden = !on; }
+
+/* ---- Navigation ---- */
+function buildNav() {
+  clear(nav);
+  TABS.forEach(function (t) {
+    nav.appendChild(h("button", { class: t[0] === tab ? "on" : "", text: t[1], onclick: function () { show(t[0]); } }));
+  });
+  nav.hidden = false;
+}
+function show(t) {
+  tab = t; stopTimers(); buildNav(); clear(main);
+  ({ status: viewStatus, settings: viewSettings, panels: viewPanels, admin: viewAdmin })[t]();
+}
+
+/* ---- Setup ---- */
+function viewSetup(info) {
+  stopTimers(); nav.hidden = true; clear(main);
+  var recovery = info.mode === "recovery";
+  var msg = h("div");
+  var p1 = h("input", { type: "password", autocomplete: "new-password", maxlength: "64" });
+  var p2 = h("input", { type: "password", autocomplete: "new-password", maxlength: "64" });
+  var btn = h("button", { class: "pri", text: "Wachtwoord instellen" });
+  btn.onclick = function () {
+    setNote(msg);
+    if (p1.value.length < 10 || p1.value.length > 64) return setNote(msg, "err", "Het wachtwoord moet 10 tot 64 tekens lang zijn");
+    if (p1.value !== p2.value) return setNote(msg, "err", "De twee wachtwoorden zijn niet gelijk");
+    btn.disabled = true;
+    api("POST", "/api/password", { password: p1.value }).then(function (r) {
+      p1.value = p2.value = "";
+      if (r.status === 204) return viewSetupWifi();
+      btn.disabled = false; setNote(msg, "err", errText(r));
+    }, function () { btn.disabled = false; setNote(msg, "err", netErr()); });
+  };
+  var sec = h("section", null, h("h2", { text: recovery ? "Herstel: nieuw beheerwachtwoord" : "Eerste start: kies een beheerwachtwoord" }),
+    h("p", { class: "hint", text: "Gebruikersnaam is admin. Kies 10 tot 64 tekens." }),
+    h("label", { class: "f", text: "Nieuw wachtwoord" }, p1),
+    h("label", { class: "f", text: "Herhaal wachtwoord" }, p2), btn, msg);
+  if (recovery && info.password_set) {
+    sec.appendChild(h("p", null, h("button", { text: "Wachtwoord behouden en doorgaan", onclick: function () { start(true); } })));
+  }
+  main.appendChild(sec);
+}
+function viewSetupWifi() {
+  stopTimers(); clear(main);
+  var msg = h("div");
+  main.appendChild(h("section", null, h("h2", { text: "Wachtwoord opgeslagen" }),
+    note("ok", "Log hierna in als admin met het nieuwe wachtwoord."),
+    h("p", { class: "hint", text: "Stel nu de wifi in. Je komt daarna bij de instellingen." }),
+    h("button", { class: "pri", text: "Verder naar wifi", onclick: function () { tab = "settings"; start(true, "wifi"); } }), msg));
+}
+
+/* ---- Status ---- */
+var pollCount = 0;
+var AREA_NL = { disarmed: "uit", armed: "in", transition: "bezig", alarm: "alarm", unknown: "onbekend" };
+var WIFI_NL = { not_configured: "niet ingesteld", connecting: "verbinden...", connected: "verbonden", error: "fout" };
+var MQTT_NL = { disabled: "uit", incomplete: "onvolledig", wifi_connecting: "wifi verbinden...", wifi_connected: "wifi verbonden",
+  mqtt_connecting: "verbinden...", online: "online", error: "fout" };
+function viewStatus() {
+  var g = gen, msg = h("div");
+  var lcd = h("pre", { class: "lcd", text: "Laden..." });
+  var tiles = h("div", { class: "tiles" });
+  var profs = h("div", { class: "row profs" });
+  var pills = h("div", { class: "row" });
+  var info = h("div", { class: "kv" });
+  var alarm = h("div");
+  main.appendChild(h("section", null, h("h2", { text: "Alarmcentrale" }), alarm, lcd, pills, tiles, profs, info));
+  main.appendChild(msg);
+  var panels = null;
+  function pill(text, cls) { return h("span", { class: "pill " + (cls || ""), text: text }); }
+  function render(s) {
+    lcd.textContent = s.display_text || "";
+    clear(alarm);
+    if (s.alarm && s.alarm.active) alarm.appendChild(note("err", "ALARM" + (s.alarm.acknowledged ? " (bevestigd)" : "")));
+    clear(pills);
+    /* Listening is a normal mode: green while the alarm panel's traffic
+     * comes in, red when it does not. */
+    var rxOk = s.bus.rx_age_ms != null && s.bus.rx_age_ms < 3000;
+    var busOk = s.bus.monitor_mode ? rxOk : (s.bus.ras_online && rxOk);
+    pills.appendChild(pill(s.bus.monitor_mode ? (busOk ? "RS485 luistert" : "RS485 geen verkeer")
+      : (busOk ? "RS485 online" : "RS485 offline"), busOk ? "ok" : "bad"));
+    pills.appendChild(pill("MQTT " + (MQTT_NL[s.mqtt] || "onbekend"), s.mqtt === "online" ? "ok" : (s.mqtt === "disabled" ? "" : "mid")));
+    if (panels) {
+      var c = panels.filter(function (p) { return p.connected; }).length;
+      pills.appendChild(pill("Panelen " + c + "/" + panels.length, c === panels.length && c > 0 ? "ok" : ""));
+    }
+    if (s.bus.stale) pills.appendChild(pill("Weergave verouderd", "mid"));
+    clear(tiles);
+    s.areas.forEach(function (a) {
+      tiles.appendChild(h("div", { class: "tile " + a.state, title: AREA_NL[a.state] || "onbekend" },
+        h("b", { text: String(a.number) }), h("span", { text: a.name || "" })));
+    });
+    clear(profs);
+    var PROF_NL = { active: "actief", alarm: "ALARM", inactive: "", unknown: "onbekend" };
+    var PROF_CLS = { active: "ok", alarm: "bad", inactive: "", unknown: "mid" };
+    (s.profiles || []).forEach(function (p) {
+      var t = PROF_NL[p.state];
+      profs.appendChild(pill((p.name || ("Profiel " + p.number)) + (t ? " · " + t : ""), PROF_CLS[p.state] || ""));
+    });
+    var wifi = (WIFI_NL[s.wifi] || "onbekend") + (s.rssi != null ? " (" + s.rssi + " dBm)" : "");
+    info.textContent = "Wifi: " + wifi + (s.hostname ? " | hostnaam " + s.hostname : "") + " | RAS-adres " + s.bus.panel_id + " | frames " + s.bus.text_frames + "/" + s.bus.led_frames +
+      " (gemist " + s.bus.dropped_frames + ") | zenden " + s.bus.tx_frames + " (fouten " + s.bus.tx_errors + ") | firmware " + s.firmware;
+    setReboot(!!s.reboot_required);
+  }
+  function tick() {
+    if (g !== gen) return;
+    if (document.hidden) { statusTimer = 0; return; }
+    api("GET", "/api/status").then(function (r) {
+      if (g !== gen) return null;
+      if (r.status === 401 || r.status === 429) {
+        /* Retrying with the same (wrong or stale) credentials would only
+         * keep the login limiter locked for everyone. */
+        statusPaused = true; statusTimer = 0;
+        clear(msg).appendChild(note("err", errText(r)));
+        msg.appendChild(h("button", { text: "Opnieuw", onclick: function () { statusPaused = false; setNote(msg); tick(); } }));
+        return null;
+      }
+      if (r.ok) { setNote(msg); render(r.data); }
+      else setNote(msg, "err", errText(r));
+      /* Panel count: every third poll, sequentially after the status. */
+      if (r.ok && (pollCount++ % 3 === 0)) {
+        return api("GET", "/api/panels").then(function (p) { if (p.ok) { panels = p.data; if (g === gen) render(r.data); } });
+      }
+    }).catch(function () { if (g === gen) setNote(msg, "err", netErr()); })
+      .then(function () { if (g === gen && !statusPaused) statusTimer = setTimeout(tick, 2000); });
+  }
+  pollCount = 0;
+  statusPaused = false;
+  tick();
+}
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden && tab === "status" && !statusTimer && !statusPaused && nav.hidden === false) show("status");
+});
+
+/* ---- Settings ---- */
+var SET_FIELDS = [
+  ["Netwerk", [
+    ["wifi_ssid", "Wifi-netwerk (SSID)", "text", 32],
+    ["wifi_password", "Wifi-wachtwoord", "pw", 64],
+    ["hostname", "Hostnaam (leeg = automatisch; a-z, 0-9, -)", "text", 32],
+    ["enabled", "MQTT inschakelen", "bool"],
+    ["mqtt_host", "MQTT-server", "text", 127],
+    ["mqtt_port", "MQTT-poort", "num", 65535],
+    ["mqtt_username", "MQTT-gebruiker", "text", 63],
+    ["mqtt_password", "MQTT-wachtwoord", "pw", 127],
+    ["topic_prefix", "Topic-prefix", "text", 63],
+    ["device_name", "Apparaatnaam", "text", 63],
+    ["discovery_prefix", "Discovery-prefix", "text", 31],
+    ["control_enabled", "Bediening via MQTT toestaan", "bool"],
+    ["keypad_mqtt_enabled", "Losse toetsen via MQTT toestaan (volledige bediening, ook menu's)", "bool"],
+    ["area_enter_enabled", "ENTER sturen na elk gebiedsnummer bij in- en uitschakelen", "bool"],
+    ["named_areas_only", "Alleen benoemde gebieden publiceren", "bool"]
+  ]]
+];
+function viewSettings(focus, done) {
+  var g = gen, msg = h("div");
+  main.appendChild(h("section", null, h("p", { class: "hint", text: "Instellingen laden..." })));
+  main.appendChild(msg);
+  api("GET", "/api/settings").then(function (r) {
+    if (g !== gen) return;
+    if (!r.ok) { clear(main); main.appendChild(note("err", errText(r))); return; }
+    renderSettings(r.data, g, focus, done);
+  }, function () { if (g === gen) { clear(main); main.appendChild(note("err", netErr())); } });
+}
+function renderSettings(cur, g, focus, done) {
+  clear(main);
+  if (done) main.appendChild(note("ok", done));
+  var inputs = {}, msg = h("div");
+  function field(def) {
+    var k = def[0], type = def[2];
+    if (type === "bool") {
+      inputs[k] = h("input", { type: "checkbox", checked: !!cur[k] });
+      return h("label", { class: "c" }, inputs[k], def[1]);
+    }
+    var o = { type: type === "pw" ? "password" : (type === "num" ? "number" : "text"), autocomplete: "off" };
+    if (type === "num") { o.min = "1"; o.max = String(def[3]); o.inputmode = "numeric"; } else o.maxlength = String(def[3]);
+    if (type === "pw") { o.placeholder = cur[k + "_set"] ? "ongewijzigd" : "niet ingesteld"; o.autocomplete = "new-password"; }
+    else o.value = cur[k];
+    inputs[k] = h("input", o);
+    if (type === "num") inputs[k].value = cur[k];
+    return h("label", { class: "f", text: def[1] }, inputs[k]);
+  }
+  /* Bus */
+  inputs.panel_id = h("input", { type: "number", min: "1", max: "16", inputmode: "numeric", value: cur.panel_id });
+  inputs.bus_monitor_mode = h("input", { type: "checkbox", checked: !!cur.bus_monitor_mode });
+  var warn = h("div");
+  function upd() {
+    clear(warn);
+    if (!inputs.bus_monitor_mode.checked) {
+      warn.appendChild(note("err", "De gateway gaat antwoorden als RAS-adres " + (inputs.panel_id.value || "?") +
+        ". Zet het bekabelde paneel op dat adres eerst op draadloos."));
+    }
+  }
+  inputs.bus_monitor_mode.onchange = upd; inputs.panel_id.oninput = upd; upd();
+  main.appendChild(h("section", { id: "sec-bus" }, h("h2", { text: "Bus" }),
+    h("label", { class: "f", text: "RAS-adres (1-16)" }, inputs.panel_id),
+    h("label", { class: "c" }, inputs.bus_monitor_mode, "Alleen meeluisteren (monitormodus)"), warn));
+  /* Netwerk */
+  var net = h("section", { id: "sec-net" }, h("h2", { text: "Netwerk en MQTT" }));
+  SET_FIELDS[0][1].forEach(function (d) { net.appendChild(field(d)); });
+  main.appendChild(net);
+  /* Gebieden */
+  var areaInputs = [], ag = h("div", { class: "grid2" });
+  cur.area_names.forEach(function (n, i) {
+    var inp = h("input", { type: "text", maxlength: "12", value: n });
+    areaInputs.push(inp);
+    ag.appendChild(h("label", { class: "f", text: "Gebied " + (i + 1) }, inp));
+  });
+  main.appendChild(h("section", null, h("h2", { text: "Gebieden" }), ag));
+  /* Profielen */
+  var profInputs = [], ps = h("section", null, h("h2", { text: "Profielen" }),
+    h("p", { class: "hint", text: "Een profiel zet de aangevinkte gebieden in. Een lege naam schakelt het profiel uit." }));
+  cur.profiles.forEach(function (p, i) {
+    var name = h("input", { type: "text", maxlength: "16", value: p.name });
+    var boxes = [], masks = h("div", { class: "masks" });
+    for (var b = 0; b < 16; b++) {
+      var cb = h("input", { type: "checkbox", checked: !!(p.armed_mask & (1 << b)) });
+      boxes.push(cb); masks.appendChild(h("label", null, cb, String(b + 1)));
+    }
+    profInputs.push({ name: name, boxes: boxes });
+    ps.appendChild(h("label", { class: "f", text: "Profiel " + (i + 1) }, name, masks));
+  });
+  main.appendChild(ps);
+
+  var save = h("button", { class: "pri", text: "Opslaan" });
+  main.appendChild(h("section", null, save, msg));
+  save.onclick = function () {
+    setNote(msg);
+    var body = {}, want = {};
+    var pid = parseInt(inputs.panel_id.value, 10);
+    if (!(pid >= 1 && pid <= 16)) return setNote(msg, "err", "RAS-adres moet tussen 1 en 16 liggen");
+    if (pid !== cur.panel_id) body.panel_id = pid;
+    if (inputs.bus_monitor_mode.checked !== !!cur.bus_monitor_mode) body.bus_monitor_mode = inputs.bus_monitor_mode.checked;
+    SET_FIELDS[0][1].forEach(function (d) {
+      var k = d[0], i = inputs[k];
+      if (d[2] === "bool") { if (i.checked !== !!cur[k]) body[k] = i.checked; }
+      else if (d[2] === "pw") { if (i.value !== "") body[k] = i.value; }
+      else if (d[2] === "num") {
+        var n = parseInt(i.value, 10);
+        if (!(n >= 1 && n <= 65535)) { body._bad = d[1]; }
+        else if (n !== cur[k]) body[k] = n;
+      } else if (i.value !== cur[k]) body[k] = i.value;
+    });
+    if (body._bad) return setNote(msg, "err", body._bad + " is ongeldig");
+    var names = areaInputs.map(function (i) { return i.value; });
+    if (names.join("\n") !== cur.area_names.join("\n")) body.area_names = names;
+    var profs = profInputs.map(function (p) {
+      var m = 0; p.boxes.forEach(function (c, b) { if (c.checked) m |= 1 << b; });
+      return { name: p.name.value, armed_mask: m };
+    });
+    if (JSON.stringify(profs) !== JSON.stringify(cur.profiles.map(function (p) { return { name: p.name, armed_mask: p.armed_mask }; }))) body.profiles = profs;
+    if (!Object.keys(body).length) return setNote(msg, "ok", "Geen wijzigingen");
+    for (var k in body) if (!/password/.test(k)) want[k] = body[k];
+    save.disabled = true; setNote(msg, "warn", "Opslaan...");
+    api("PUT", "/api/settings", body).then(function (r) {
+      if (r.ok) return finish(true, r.data && r.data.reboot_required);
+      save.disabled = false; setNote(msg, "err", errText(r));
+    }, function () {
+      /* The save can drop the setup access point for a moment: confirm instead of failing. */
+      setNote(msg, "warn", "Opgeslagen? Verbinding wordt hersteld, even controleren...");
+      return (function check(n) {
+        return sleep(3000).then(function () { return api("GET", "/api/settings"); }).then(function (r) {
+          var ok = r.ok;
+          for (var k in want) if (ok && JSON.stringify(r.data[k]) !== JSON.stringify(want[k])) ok = false;
+          if (ok) return finish(true);
+          save.disabled = false; setNote(msg, "err", r.ok ? "Opslaan is niet bevestigd; probeer het opnieuw" : errText(r));
+        }, function () {
+          if (n < 6) return check(n + 1);
+          save.disabled = false; setNote(msg, "err", netErr());
+        });
+      })(0);
+    });
+    function finish(saved, reboot) {
+      if (g !== gen) return;
+      if (reboot) setReboot(true);
+      clear(main); viewSettings(undefined, "Opgeslagen" + (reboot ? ". Herstart nodig." : ""));
+      api("GET", "/api/status").then(function (s) { if (s.ok) setReboot(!!s.data.reboot_required); });
+    }
+  };
+  if (focus === "wifi") { inputs.wifi_ssid.focus(); }
+}
+
+/* ---- Panels ---- */
+function viewPanels() {
+  var g = gen, msg = h("div"), list = h("div"), pair = h("div");
+  main.appendChild(h("section", null, h("h2", { text: "Gekoppelde panelen" }), list));
+  main.appendChild(h("section", null, h("h2", { text: "Paneel koppelen" }), pair));
+  main.appendChild(msg);
+  function load() {
+    api("GET", "/api/panels").then(function (r) {
+      if (g !== gen) return;
+      if (!r.ok) return setNote(msg, "err", errText(r));
+      clear(list);
+      if (!r.data.length) list.appendChild(h("p", { class: "hint", text: "Nog geen panelen gekoppeld." }));
+      r.data.forEach(function (p) { list.appendChild(panelRow(p)); });
+    }, function () { if (g === gen) setNote(msg, "err", netErr()); });
+  }
+  function panelRow(p) {
+    var row = h("div", { class: "item" });
+    var right = h("div", { class: "row" });
+    function normal() {
+      clear(right);
+      right.appendChild(h("button", { text: "Intrekken", onclick: ask }));
+    }
+    function ask() {
+      clear(right);
+      right.appendChild(h("span", { class: "hint", text: "Paneel intrekken?" }));
+      right.appendChild(h("button", { class: "dng", text: "Ja, intrekken", onclick: function () {
+        api("DELETE", "/api/panels/" + encodeURIComponent(p.id)).then(function (r) {
+          if (r.status === 204 || r.status === 404) { setNote(msg); load(); }
+          else { setNote(msg, "err", errText(r)); normal(); }
+        }, function () { setNote(msg, "err", netErr()); normal(); });
+      } }));
+      right.appendChild(h("button", { text: "Annuleren", onclick: normal }));
+    }
+    normal();
+    row.appendChild(h("div", null, h("div", { text: p.name || p.id }), h("div", { class: "hint", text: p.id })));
+    var st = h("div", { class: "row" },
+      h("span", { class: "pill " + (p.connected ? "ok" : ""), text: p.connected ? "Verbonden" : "Niet verbonden" }));
+    if (p.holds_lease) st.appendChild(h("span", { class: "pill mid", text: "Bedient" }));
+    row.appendChild(st); row.appendChild(right);
+    return row;
+  }
+  function pairIdle(text) {
+    clear(pair);
+    pair.appendChild(h("p", { class: "hint", text: text || "Open een koppelvenster van 120 seconden en start het koppelen op het touchpaneel." }));
+    pair.appendChild(h("button", { class: "pri", text: "Paneel koppelen", onclick: openWindow }));
+  }
+  function openWindow() {
+    api("POST", "/api/pairing/open", { seconds: 120 }).then(function (r) {
+      if (r.status === 204) { setNote(msg); return pollPairing(0, false); }
+      if (r.status === 409) return setNote(msg, "err", "Koppelen kan alleen als de gateway met je wifi verbonden is");
+      setNote(msg, "err", errText(r));
+    }, function () { setNote(msg, "err", netErr()); });
+  }
+  function pollPairing(idle, seen) {
+    if (g !== gen) return;
+    if (document.hidden) { pairTimer = setTimeout(function () { pollPairing(idle, seen); }, 1000); return; }
+    api("GET", "/api/pairing").then(function (r) {
+      if (g !== gen) return;
+      if (!r.ok) { setNote(msg, "err", errText(r)); return pairIdle(); }
+      var s = r.data, st = s.state;
+      var active = st !== "idle" && st !== "paired" && st !== "rejected" && st !== "expired" && st !== "error";
+      if (active) seen = true; else idle++;
+      if (!active && (seen || idle > 2)) {
+        load();
+        var done = { paired: "Paneel gekoppeld.", rejected: "Koppelen geweigerd.", expired: "Het koppelvenster is verlopen.", error: "Koppelen mislukt." };
+        return pairIdle(done[st]);
+      }
+      renderPairing(s);
+      pairTimer = setTimeout(function () { pollPairing(idle, seen); }, 1000);
+    }, function () { if (g === gen) { setNote(msg, "err", netErr()); pairTimer = setTimeout(function () { pollPairing(idle, seen); }, 2000); } });
+  }
+  function renderPairing(s) {
+    clear(pair);
+    pair.appendChild(h("p", { text: (s.text || "Wachten op een paneel") + (s.seconds_remaining ? " (" + s.seconds_remaining + " s)" : "") }));
+    if (s.peer_name) pair.appendChild(h("p", { class: "hint", text: "Paneel: " + s.peer_name }));
+    if (s.code && s.needs_confirmation) {
+      pair.appendChild(h("div", { class: "code", text: s.code }));
+      pair.appendChild(h("p", { class: "hint", text: "Bevestig alleen als dezelfde code op het touchpaneel staat." }));
+      pair.appendChild(h("div", { class: "row" },
+        h("button", { class: "pri", text: "Bevestigen", onclick: function () { lock(); decide(true); } }),
+        h("button", { text: "Weigeren", onclick: function () { lock(); decide(false); } })));
+    } else {
+      pair.appendChild(h("button", { text: "Annuleren", onclick: function () { lock(); clearTimeout(pairTimer); api("POST", "/api/pairing/cancel").then(function () { clearTimeout(pairTimer); pollPairing(0, true); }); } }));
+    }
+  }
+  function lock() { pair.querySelectorAll("button").forEach(function (b) { b.disabled = true; }); }
+  function decide(accept) {
+    clearTimeout(pairTimer);
+    api("POST", "/api/pairing/confirm", { accept: accept }).then(function (r) {
+      if (r.status === 409) setNote(msg, "err", "Er wacht geen koppelcode meer op bevestiging");
+      else if (!r.ok) setNote(msg, "err", errText(r)); else setNote(msg);
+      pollPairing(0, true);
+    }, function () { setNote(msg, "err", netErr()); pollPairing(0, true); });
+  }
+  load();
+  /* Resume an already open window (e.g. after a page reload). */
+  api("GET", "/api/pairing").then(function (r) {
+    if (g !== gen) return;
+    if (r.ok && ["window_open", "searching", "connecting", "verify_code", "waiting_peer"].indexOf(r.data.state) >= 0) pollPairing(0, true);
+    else pairIdle();
+  }, function () { pairIdle(); });
+}
+
+/* ---- Admin ---- */
+function viewAdmin() {
+  var pm = h("div"), rm = h("div");
+  var p1 = h("input", { type: "password", autocomplete: "new-password", maxlength: "64" });
+  var p2 = h("input", { type: "password", autocomplete: "new-password", maxlength: "64" });
+  var pb = h("button", { class: "pri", text: "Wachtwoord wijzigen" });
+  pb.onclick = function () {
+    setNote(pm);
+    if (p1.value.length < 10 || p1.value.length > 64) return setNote(pm, "err", "Het wachtwoord moet 10 tot 64 tekens lang zijn");
+    if (p1.value !== p2.value) return setNote(pm, "err", "De twee wachtwoorden zijn niet gelijk");
+    pb.disabled = true;
+    api("POST", "/api/password", { password: p1.value }).then(function (r) {
+      pb.disabled = false; p1.value = p2.value = "";
+      if (r.status === 204) setNote(pm, "ok", "Wachtwoord gewijzigd. Vernieuw de pagina en log opnieuw in met het nieuwe wachtwoord.");
+      else setNote(pm, "err", errText(r));
+    }, function () { pb.disabled = false; setNote(pm, "err", netErr()); });
+  };
+  var rbox = h("div", { class: "row" });
+  function rbtn() {
+    clear(rbox);
+    rbox.appendChild(h("button", { text: "Herstarten", onclick: function () {
+      clear(rbox);
+      rbox.appendChild(h("span", { class: "hint", text: "De gateway herstart; de bus is even stil." }));
+      rbox.appendChild(h("button", { class: "dng", text: "Ja, herstart nu", onclick: doReboot }));
+      rbox.appendChild(h("button", { text: "Annuleren", onclick: rbtn }));
+    } }));
+  }
+  function doReboot() {
+    clear(rbox);
+    api("POST", "/api/reboot").then(function (r) {
+      if (r.status !== 202) { setNote(rm, "err", errText(r)); return rbtn(); }
+      setNote(rm, "warn", "Herstarten...");
+      var g = gen;
+      (function wait(n) {
+        sleep(n ? 2000 : 6000).then(function () { return api("GET", "/api/setup"); }).then(function () {
+          if (g === gen) { setNote(rm, "ok", "De gateway is weer bereikbaar."); setReboot(false); rbtn(); }
+        }, function () { if (g === gen) wait(n + 1); });
+      })(0);
+    }, function () { setNote(rm, "err", netErr()); rbtn(); });
+  }
+  rbtn();
+  main.appendChild(h("section", null, h("h2", { text: "Beheerwachtwoord" }),
+    h("label", { class: "f", text: "Nieuw wachtwoord (10-64 tekens)" }, p1),
+    h("label", { class: "f", text: "Herhaal wachtwoord" }, p2), pb, pm));
+  main.appendChild(h("section", null, h("h2", { text: "Busopname" }), capSection()));
+  main.appendChild(h("section", null, h("h2", { text: "Firmware" }), fwSection()));
+  main.appendChild(h("section", null, h("h2", { text: "Herstarten" }), rbox, rm));
+}
+
+/* Bus capture: record all RS485 traffic in PSRAM and download it. */
+function capSection() {
+  var box = h("div"), cm = h("div"), info = h("p", { class: "hint", text: "..." });
+  var row = h("div", { class: "row" });
+  var g = gen;
+  function kb(n) { return Math.round(n / 1024) + " KB"; }
+  function act(a) {
+    api("POST", "/api/capture", { action: a }).then(function (r) {
+      if (r.status !== 204) setNote(cm, "err", errText(r)); else setNote(cm, "", "");
+      refresh();
+    }, function () { setNote(cm, "err", netErr()); });
+  }
+  function refresh() {
+    api("GET", "/api/capture").then(function (r) {
+      if (g !== gen) return;
+      clear(row);
+      if (!r.ok || !r.data) { info.textContent = errText(r); return; }
+      var d = r.data;
+      if (!d.available) { info.textContent = "Busopname is niet ingebouwd in deze firmware."; return; }
+      info.textContent = (d.running ? "Opname loopt" : "Opname gestopt") + ": " + d.records + " records, " +
+        kb(d.used) + " van " + kb(d.capacity) + (d.evicted ? ", " + d.evicted + " oudste overschreven" : "") +
+        (d.dropped ? ", " + d.dropped + " gemist" : "") + ".";
+      row.appendChild(h("button", { text: d.running ? "Stoppen" : "Starten", onclick: function () { act(d.running ? "stop" : "start"); } }));
+      row.appendChild(h("button", { text: "Wissen", onclick: function () { act("clear"); } }));
+      if (d.used) row.appendChild(h("a", { class: "btn", href: "/api/capture/download", download: "ats_bus_capture.bin", text: "Download" }));
+      row.appendChild(h("button", { text: "Vernieuwen", onclick: refresh }));
+    }, function () { info.textContent = netErr(); });
+  }
+  refresh();
+  box.appendChild(info);
+  box.appendChild(h("p", { class: "hint", text: "Legt al het RS485-verkeer vast (ook ingetoetste codes). De oudste gegevens worden overschreven als de buffer vol is. Tijdens een download wordt niet opgenomen." }));
+  box.appendChild(row);
+  box.appendChild(cm);
+  return box;
+}
+
+/* Manual OTA: upload a signed gateway image (.bin) to /api/firmware. */
+function fwSection() {
+  var box = h("div"), fm = h("div");
+  var file = h("input", { type: "file", accept: ".bin,application/octet-stream" });
+  var bar = h("progress", { max: "100", value: 0, hidden: true });
+  var ub = h("button", { text: "Firmware installeren" });
+  var cur = h("p", { class: "hint", text: "Huidige versie: ..." });
+  api("GET", "/api/status").then(function (r) { if (r.ok && r.data) cur.textContent = "Huidige versie: " + r.data.firmware; });
+  ub.onclick = function () {
+    var f = file.files && file.files[0];
+    if (!f) return setNote(fm, "err", "Kies eerst een firmwarebestand (.bin)");
+    ub.disabled = file.disabled = true; bar.hidden = false; bar.value = 0;
+    setNote(fm, "warn", "Uploaden... Sluit deze pagina niet.");
+    var x = new XMLHttpRequest();
+    x.open("POST", "/api/firmware");
+    x.setRequestHeader("X-ATS-Request", "1");
+    x.setRequestHeader("Content-Type", "application/octet-stream");
+    x.upload.onprogress = function (e) { if (e.lengthComputable) bar.value = Math.round(e.loaded * 100 / e.total); };
+    x.onerror = function () { ub.disabled = file.disabled = false; bar.hidden = true; setNote(fm, "err", netErr()); };
+    x.onload = function () {
+      var d = null;
+      try { d = x.responseText ? JSON.parse(x.responseText) : null; } catch (e) { d = null; }
+      if (x.status !== 202) {
+        ub.disabled = file.disabled = false; bar.hidden = true;
+        return setNote(fm, "err", errText({ status: x.status, data: d, retry: parseInt(x.getResponseHeader("Retry-After") || "30", 10) }));
+      }
+      bar.value = 100;
+      setNote(fm, "warn", "Firmware " + ((d && d.version) || "") + " geïnstalleerd. De gateway herstart...");
+      var g = gen;
+      (function wait(n) {
+        sleep(n ? 3000 : 8000).then(function () { return api("GET", "/api/status"); }).then(function (r) {
+          if (g !== gen) return;
+          if (!r.ok || !r.data) return wait(n + 1);
+          ub.disabled = file.disabled = false; bar.hidden = true;
+          cur.textContent = "Huidige versie: " + r.data.firmware;
+          setNote(fm, "ok", "De gateway draait nu " + r.data.firmware + ".");
+        }, function () { if (g === gen) wait(n + 1); });
+      })(0);
+    };
+    x.send(f);
+  };
+  box.appendChild(cur);
+  box.appendChild(h("p", { class: "hint", text: "Alleen ondertekende gateway-firmware wordt aangenomen. Start de nieuwe versie niet goed op, dan gaat de gateway terug naar de vorige." }));
+  box.appendChild(h("div", { class: "row" }, file, ub));
+  box.appendChild(bar);
+  box.appendChild(fm);
+  return box;
+}
+
+/* ---- Start ---- */
+function start(skipSetup, focus) {
+  stopTimers();
+  api("GET", "/api/setup").then(function (r) {
+    var info = r.ok && r.data ? r.data : { mode: "off", password_set: true };
+    if (!skipSetup && (info.mode === "recovery" || !info.password_set)) return viewSetup(info);
+    buildNav();
+    if (focus) { clear(main); viewSettings(focus); } else show(tab);
+  }, function () { clear(main); main.appendChild(note("err", netErr())); });
+}
+start(false);
+</script>
+</body>
+</html>

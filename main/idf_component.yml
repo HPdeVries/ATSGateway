@@ -1,0 +1,5 @@
+dependencies:
+  # ESP-IDF 6 no longer ships the json component; cJSON comes from the
+  # registry. The gateway's web API is its only user.
+  espressif/cjson:
+    version: "^1.7.19"
